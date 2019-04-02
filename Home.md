@@ -84,7 +84,7 @@ https://github.com/phoenixtype/ECE_628_project
 ## Reference
 
 * NIST Special Publication 800-52 Revision, Guidelines for the Selection, Configuration, and Use of Transport Layer Security (TLS) Implementations, Tim Polk, Kerry McKay, Santosh Chokhani
-* 1. http://dx.doi.org/10.6028/NIST.SP.800-52r1
+* http://dx.doi.org/10.6028/NIST.SP.800-52r1
 
 * https://tools.ietf.org/html/rfc7457
 
