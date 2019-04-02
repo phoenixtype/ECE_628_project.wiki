@@ -26,7 +26,18 @@ The steps involved in the TLS handshake:
 9)	For the duration of the TLS session, the server and client can now exchange messages that are symmetrically encrypted with the shared secret key.
 
 ### 1.1	TO SIMULATE THE KEY AGREEMENT FROM TLS/SSL HANDSHAKE IN PYTHON
+In this project we implement the TLS handshake via Python’s socket and ssl modules. The ssl module invokes an underlying OpenSSL library, providing TLS encryption and authentication to client and server nodes. OpenSSL is an open source toolkit developed specifically to enable the TLS and SSL protocols at nodes running inter-networking applications. OpenSSL supports all versions of SSL and TLS up to version TLS v1.3. In our implementation we employ TLS v1.2.
 
+We make use of two functionalities from OpenSSL in this project:
+1) Generation of certificates and keys required for entity authentication.
+2) Support for underlying cipher suites used for key exchange, message authentication, and encryption/decryption in TLS.
+
+OpenSSL gives users the ability to simulate the functionality of a certificate authority (CA), allowing them to self-issue X.509 certificates and private keys for both a client and server node. In order to generate certificates or keys users must first install OpenSSL on their system. The resultant certificates follow the .pem format.
+OpenSSL supports the full range of cipher suites available in SSL/TLS.
+
+In this project we use the following two cipher suites:
+* DHE-RSA-AES128-SHA256 - OpenSSL equivalent to TLS_DHE_RSA_WITH_AES_128_CBC_SHA256
+* AES128-SHA256 - OpenSSL equivalent to TLS_RSA_WITH_AES_128_CBC_SHA256
 
 ### 1.2	SECURITY ANALYSIS ON THE APPLICATION DATA PROTOCOL
 
