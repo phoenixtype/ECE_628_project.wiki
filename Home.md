@@ -41,12 +41,39 @@ In this project we use the following two cipher suites:
 
 ### 1.2	SECURITY ANALYSIS ON THE APPLICATION DATA PROTOCOL
 
-Application data messages are carried by the record layer and are compressed, and encrypted based on the current connection state before being transmitted. It breaks the data string to fragments. For each fragment, a message authentication code is first generated using the MAC key. The MAC is concatenated with the data. Then the data and MAC will be encrypted by an encryption key with the selected algorithm. The messages are treated as transparent data to the record layer. 
-	The sequence of process for encryption and authentication in TLS is different from the Encapsulating Security Payload in IPsec. Instead of encryption-then-authentication, it generates message authentication code over the plaintext data and then encrypts both the data and the MAC tag. This is called authentication-then-encryption. This order has been considered as not generally secure and slow; the verification of MAC only can be done after encryption.
-	However, when the encryption algorithm is a block cipher with CBC mode or a stream cipher, such an order will provide the required security.
-The security strength provided by TLS is differentiated by the cipher suites. On the other hand, TLS can accommodate the different security needs for different applications. 
+The mission of this protocol is to properly encapsulate the data coming from the Application Layer of the network stack, so it can seamlessly be handled by the underlying protocol (TCP) without forcing changes in any of those layers. The format of the messages in this protocol follows the same structure as the previous ones. Application data messages are carried by the record layer and are compressed, and encrypted based on the current connection state before being transmitted. It breaks the data string to fragments. For each fragment, a message authentication code is first generated using the MAC key. The MAC is concatenated with the data. Then the data and MAC will be encrypted by an encryption key with the selected algorithm. The messages are treated as transparent data to the record layer. 
+	The sequence of process for encryption and authentication in TLS is different from the Encapsulating Security Payload in IPsec. Instead of encryption-then-authentication, it generates message authentication code over the plaintext data and then encrypts both the data and the MAC tag. This is called authentication-then-encryption. This order has been considered as not generally secure and slow; the verification of MAC only can be done after decryption.
+	However, when the encryption algorithm is a block cipher with CBC mode or a stream cipher, such an order will provide the required security. The security strength provided by TLS is differentiated by the cipher suites. On the other hand, TLS can accommodate the different security needs for different applications. 
 	The Primary security goal of TLS is to make sure that the server a client application is connecting to is indeed the one it wants to connect. When the client authentication is not conducted, TLS protocol cannot be considered as a trusted communication.
-However, TLS is often used to establish a protected channel for user to enter password. The application data will not be exchanged unless the client enters a right password. The password is protected by the keys generated during the handshake. If the handshake is hijacked, then the server will not be able to get a right password and the application data will not be exchanged.
+	However, TLS is often used to establish a protected channel for user to enter password. The application data will not be exchanged unless the client enters a right password. The password is protected by the keys generated during the handshake. If the handshake is hijacked, then the server will not be able to get a right password and the application data will not be exchanged.
+ 
+### ATTACKS ON TLS
+**SSL Stripping**
+
+Various attacks attempt to remove the use of Secure Socket Layer/Transport Layer Security (SSL/TLS) altogether by modifying unencrypted protocols that request the use of TLS, specifically modifying HTTP traffic and HTML pages as they pass on the wire. These attacks are known collectively as "SSL Stripping" (a form of the more generic "downgrade attack") and were first introduced by Moxie Marlinspike [SSL-Stripping]. In the context of Web traffic, these attacks are only effective if the client initially accesses a Web server using HTTP. A commonly used mitigation is HTTP Strict Transport Security.
+
+**BEAST**
+
+The BEAST attack uses issues with the TLS 1.0 implementation of Cipher Block Chaining (CBC) (that is, the predictable initialization vector) to decrypt parts of a packet, and specifically to decrypt HTTP cookies when HTTP is run over TLS.
+
+
+**Padding Oracle Attacks**
+
+A consequence of the MAC-then-encrypt design in all current versions of TLS is the existence of padding oracle attacks [Padding-Oracle]. A recent incarnation of these attacks is the Lucky Thirteen attack CBC-Attack], a timing side-channel attack that allows the attacker to decrypt arbitrary ciphertext. The Lucky Thirteen attack can be mitigated by using authenticated encryption like AES-GCM or encrypt-then-MAC instead of the TLS default of MAC-then-encrypt. An even newer variant of the padding oracle attack, one that does not use timing information, is the POODLE attack on SSL 3.0. This attack has no known mitigation.
+
+**Compression Attacks: CRIME, TIME, and BREACH**
+
+The CRIME attack allows an active attacker to decrypt ciphertext (specifically, cookies) when TLS is used with TLS- level compression. The TIME attack and the later BREACH attack both make similar use of HTTP-level compression to decrypt secret data passed in the HTTP response. We note that compression of the HTTP message body is much more prevalent than compression at the TLS level.
+ The TIME attack can be mitigated by disabling TLS compression. There is not yet any mitigations of the TLS protocol level to the BREACH attack, and so application-level mitigations are needed. For example, implementations of HTTP that use Cross-Site Request Forgery (CSRF) tokens will need to randomize them. Even the best practices and recommendations from are insufficient to thwart this attack.
+
+**Certificate and RSA-Related Attacks**
+
+There have been several practical attacks on TLS when used with RSA certificates (the most common use case). These include [Bleichenbacher98] and [Klima03]. While the Bleichenbacher attack has been mitigated in TLS 1.0, the Klima attack, which relies on a version-check oracle, is only mitigated by TLS 1.1. The use of RSA certificates often involves exploitable timing issues, unless the implementation takes care to explicitly eliminate them. A recent certificate fuzzing tool [Brubaker2014using] uncovered numerous vulnerabilities in different TLS libraries related to certificate validation.
+
+**Theft of RSA Private Keys**
+
+When TLS is used with most non-Diffie-Hellman cipher suites, it is sufficient to obtain the server’s private key in order to decrypt any sessions (past and future) that were initiated with that server. This technique is used, for example, by the popular Wireshark network sniffer to inspect TLS-protected connections. It is known that stolen (or otherwise obtained) private keys have been used as part of large-scale monitoring [RFC7258] of certain servers.
+Such attacks can be mitigated by better protecting the private key, e.g., using OS protections or dedicated hardware. Even more effective is the use of cipher suites that offer "forward secrecy", the property where revealing a secret such as a private key does not expose past or future sessions to a passive attacker.
 
 ## Section B
 
