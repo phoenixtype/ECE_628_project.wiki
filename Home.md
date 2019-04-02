@@ -83,16 +83,16 @@ https://github.com/phoenixtype/ECE_628_project
 
 ## Reference
 
-* 1. NIST Special Publication 800-52 Revision, Guidelines for the Selection, Configuration, and Use of Transport Layer Security (TLS) Implementations, Tim Polk, Kerry McKay, Santosh Chokhani
+* NIST Special Publication 800-52 Revision, Guidelines for the Selection, Configuration, and Use of Transport Layer Security (TLS) Implementations, Tim Polk, Kerry McKay, Santosh Chokhani
 * 1. http://dx.doi.org/10.6028/NIST.SP.800-52r1
 
-* 1. https://tools.ietf.org/html/rfc7457
+* https://tools.ietf.org/html/rfc7457
 
-* 1. https://en.wikipedia.org/wiki/Galois/Counter_Mode
+* https://en.wikipedia.org/wiki/Galois/Counter_Mode
 
-* 1. https://security.stackexchange.com/questions/184305/why-would-i-ever-use-aes-256-cbc-if-aes-256-gcm-is-more-secure
+* https://security.stackexchange.com/questions/184305/why-would-i-ever-use-aes-256-cbc-if-aes-256-gcm-is-more-secure
 
-* 1. https://www.ibm.com/support/knowledgecenter/SSFKSJ_7.1.0/com.ibm.mq.doc/sy10660_.htm
+* https://www.ibm.com/support/knowledgecenter/SSFKSJ_7.1.0/com.ibm.mq.doc/sy10660_.htm
 
 
 
