@@ -1,0 +1,97 @@
+
+# PROJECT REPORT ON SECURITY ON THE TLS/SSL HANDSHAKE PROTOCOL AND APPLICATION DATA PROTOCOL
+
+Abstract
+Transport Layer Security (TLS) provides mechanisms to protect sensitive data during electronic dissemination across the Internet. This Project report provides a simple description TLS handshake protocol and an illustration of TLS protocol Simulation while making effective use of the general principles and tools provided in the ECE 628 course. The python programming language and Wireshark software were the major tools used for the simulation.  
+Section A
+
+1.0	LITERATURE
+The TLS handshake enables the TLS client and server to establish the secret keys with which they communicate. This section provides a summary of the steps that enable the TLS client and server to communicate with each other:
+•	Agree on the version of the protocol to use.
+•	Select cryptographic algorithms.
+•	Authenticate each other by exchanging and validating digital certificates.
+•	Use asymmetric encryption techniques to generate a shared secret key, which avoids the key distribution problem. TLS then uses the shared key for the symmetric encryption of messages, which is faster than asymmetric encryption.
+
+The steps involved in the TLS handshake:
+1)	The TLS client sends a client hello message that lists cryptographic information such as the TLS version and, in the client's order of preference, the CipherSuites supported by the client. The message also contains a random byte string that is used in subsequent computations. The protocol allows for the client hello to include the data compression methods supported by the client.
+2)	The TLS server responds with a server hello message that contains the CipherSuite chosen by the server from the list provided by the client, the session ID, and another random byte string. The server also sends its digital certificate. If the server requires a digital certificate for client authentication, the server sends a client certificate request that includes a list of the types of certificates supported and the Distinguished Names of acceptable Certification Authorities (CAs).
+3)	The TLS client verifies the server's digital certificate. For more information, see How SSL and TLS provide identification, authentication, confidentiality, and integrity.
+4)	The TLS client sends the random byte string that enables both the client and the server to compute the secret key to be used for encrypting subsequent message data. The random byte string itself is encrypted with the server's public key.
+5)	If the TLS server sent a client certificate request, the client sends a random byte string encrypted with the client's private key, together with the client's digital certificate, or a no digital certificate alert. This alert is only a warning, but with some implementations the handshake fails if client authentication is mandatory.
+6)	The TLS server verifies the client's certificate. For more information, see How SSL and TLS provide identification, authentication, confidentiality, and integrity.
+7)	The TLS client sends the server a finished message, which is encrypted with the secret key, indicating that the client part of the handshake is complete.
+8)	The TLS server sends the client a finished message, which is encrypted with the secret key, indicating that the server part of the handshake is complete.
+9)	For the duration of the TLS session, the server and client can now exchange messages that are symmetrically encrypted with the shared secret key.
+
+1.1	TO SIMULATE THE KEY AGREEMENT FROM TLS/SSL HANDSHAKE IN PYTHON
+
+
+1.2	SECURITY ANALYSIS ON THE APPLICATION DATA PROTOCOL
+Application data messages are carried by the record layer and are compressed, and encrypted based on the current connection state before being transmitted. It breaks the data string to fragments. For each fragment, a message authentication code is first generated using the MAC key. The MAC is concatenated with the data. Then the data and MAC will be encrypted by an encryption key with the selected algorithm. The messages are treated as transparent data to the record layer. 
+	The sequence of process for encryption and authentication in TLS is different from the Encapsulating Security Payload in IPsec. Instead of encryption-then-authentication, it generates message authentication code over the plaintext data and then encrypts both the data and the MAC tag. This is called authentication-then-encryption. This order has been considered as not generally secure and slow; the verification of MAC only can be done after encryption.
+	However, when the encryption algorithm is a block cipher with CBC mode or a stream cipher, such an order will provide the required security.
+The security strength provided by TLS is differentiated by the cipher suites. On the other hand, TLS can accommodate the different security needs for different applications. 
+	The Primary security goal of TLS is to make sure that the server a client application is connecting to is indeed the one it wants to connect. When the client authentication is not conducted, TLS protocol cannot be considered as a trusted communication.
+However, TLS is often used to establish a protected channel for user to enter password. The application data will not be exchanged unless the client enters a right password. The password is protected by the keys generated during the handshake. If the handshake is hijacked, then the server will not be able to get a right password and the application data will not be exchanged.
+
+Section B
+(a) If the pre-master key is DHE, explain how entity authentication is conducted.
+The server authentication can be conducted explicitly or implicitly, depending on the selected cipher suite. When a key exchange algorithm is an ephemeral Diffie-Hellman key exchange, that is, DHE, the server authentication is conducted explicitly by including a digital signature in the message ServerKeyExchange. In order to prevent replay attack, the random numbers exchanged in hello messages are included in the message to be signed. If the server authentication is conducted explicitly through a digital signature, then the public key, algorithm, parameters, and its certificate are sent in Certificate.
+
+(b) If the pre-master key is RSA, explain how the entity authentication is done.
+For key exchange RSA, the message ServerKeyExchange is not sent. In this case, the server is authenticated implicitly through the established key. In the message Finished, the server proves that it owns the private key corresponding to the certified RSA public key by confirming that it can correctly establish the key. In this case, message Certificate carries the certificate of the RSA public key. 
+
+(c) Comment the advantages and disadvantages in the above two different key sharing processes.
+DHE (Advantages)
+I.	Forward secrecy is a property defined relatively to ulterior theft of server secrets. "DHE_RSA" cipher suites provide forward secrecy because the actual key exchange secret (the DH private key) is transient, thus not saved by the server, if the server does not save that key on its disk, then it should be immune to ulterior theft. Conversely, "DH_RSA" implies that the DH private key is stored somewhere on the server's hard disk, and if that key is stolen, then past recorded session can be decrypted
+
+
+DHE (Disadvantages)
+II.	Since you can't specify minimum strength of DHE during the handshake, for best results security-wise you have to try handshake with DHE, check the size of the parameters offered by the server, compare them to the size of the RSA key in the certificate, and then decide whether you want to proceed or retry without DHE to try to get non-PFS RSA key exchange (which itself might be disabled on the server forcing you back to use DHE). This "probing" handshake introduces too much latency (even if you cache the cipher suite per domain+ip address pair) this increases cost.
+
+RSA (Advantages)
+I.	If the key establishment algorithm is RSA and the client authentication is not conducted, an attacker can impersonate any client by using the server’s RSA public key to transport the pre-master secret generated by himself to the server without being detected by the server. Since the keys used in FINISH is generated by this pre-master key, the server could not notice anything to be bad but if the client must enter password before any further application data will be exchanged, then the attack identified  will not gain access to the server since the attacker does not know the password pre-shared between the client and the server.
+
+RSA (Disadvantages)
+II.	The key establish algorithms RSA and DH use the long-term cryptographic keys to generate the pre-master secret. If the long-term keys are comprised, an attacker can derive the master secret and decrypt all previous communication. Therefore, RSA and DH cannot provide perfect forward secrecy.
+
+(d) Explain how IVs are chosen in both CBC MAC and GCM in SSL/TLS application data protocol, attacks related to those settings, and their countermeasures.
+
+IV Selection in CBC MAC
+The weakness of predictable IVs in CBC-Enc resulting to chosen plaintext attacks on SSL/TLS
+Encryption in SSL/TLS uses CBC mode for which the last ciphertext block is served as IV for the encryption of following plaintext. In this way, even for the same plaintext, it will produce a different ciphertext. 
+
+Related attack in CBC
+A chosen-plaintext attack can occur if an adversary is able to predict the IV that will be used for encryption of a message under their control and the attacker knows the IV that was used for the relevant message they are trying to guess. However, the IVs arrangement in SSL/TLS allows that the adversary can control the input to the encryption oracle in SSL/TLS. This makes the chosen plaintext attack applicable to encrypted SSL/TLS application data by a divide-and-conquer strategy, i.e., it can recover a one byte of a plaintext at a time until all bytes in the plaintext are recovered.
+
+Countermeasure
+Disabling the compression algorithm for SSL/TLS.
+
+IV Selection in GCM
+In GCM the encryption is supplemented with a MAC (like GMAC in GCM). An authenticated encryption mode performs both encryption and integrity tagging (via the MAC) for your data so that not only is it kept secret, but it cannot be altered without you knowing about it. Along with encrypted data we need also to pass an Initialization Vector.  A new random IV must be created each time you encrypt the data. The IV is simple concatenated on at the beginning or the end of the ciphertext output of the AES encryption. No specific container is required, per se, just send IV + ciphertext (the MAC tag is implied in the ciphertext output of the AES mode) or send ciphertext + IV, it doesn't really matter. What matters mode is that you have some secure way to store the encryption keys on the device and that you generate a new random IV every time you encrypt data to send.
+
+Related attack in GCM
+It fails spectacularly if you reuse a nonce. A single repeated nonce allows an adversary to recover its authentication subkey, plus to learn the XOR of the two messages with the same nonce. Its nonces are short (96 bits), which can be tricky to use with random nonces.
+Also, Ferguson and Saarinen independently described how an attacker can perform optimal attacks against GCM authentication, which meet the lower bound on its security. Ferguson showed that, if n denotes the total number of blocks in the encoding (the input to the GHASH function), then there is a method of constructing a targeted ciphertext forgery that is expected to succeed with a probability of approximately n⋅2−t. If the tag length t is shorter than 128, then each successful forgery in this attack increases the probability that subsequent targeted forgeries will succeed, and leaks information about the hash subkey, H. Eventually, H may be compromised entirely and the authentication assurance is completely lost
+Countermeasure
+Avoid implementations that is foolproof of the reuse on nonces and downgrade attack which may allow authentication via a cipher suite which meets the lower bound on its security.
+
+
+ 
+Appendix
+https://github.com/phoenixtype/ECE_628_project
+
+Reference
+NIST Special Publication 800-52 Revision, Guidelines for the Selection, Configuration, and Use of Transport Layer Security (TLS) Implementations, Tim Polk, Kerry McKay, Santosh Chokhani
+http://dx.doi.org/10.6028/NIST.SP.800-52r1
+
+https://tools.ietf.org/html/rfc7457
+
+https://en.wikipedia.org/wiki/Galois/Counter_Mode
+
+https://security.stackexchange.com/questions/184305/why-would-i-ever-use-aes-256-cbc-if-aes-256-gcm-is-more-secure
+
+https://www.ibm.com/support/knowledgecenter/SSFKSJ_7.1.0/com.ibm.mq.doc/sy10660_.htm
+
+
+
