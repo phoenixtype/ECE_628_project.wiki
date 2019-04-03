@@ -137,6 +137,53 @@ Avoid implementations that is foolproof of the reuse on nonces and downgrade att
 ## Appendix
 https://github.com/phoenixtype/ECE_628_project
 
+Details of the server certificate *server.pem* (from OpenSSL). Note the server's public key fields *Modulus, n*, and *Exponent, e*, which the client uses to perform RSA encryption on the *pre-master secret, m*, which it shares with the server *Enc(p<sub>ks</sub>,m) = m<sup>e</sup> (mod n)*.
+
+~~~
+openssl x509 -in server.pem -text -noout
+
+Certificate:
+    Data:
+        Version: 1 (0x0)
+        Serial Number: 1 (0x1)
+    Signature Algorithm: sha256WithRSAEncryption
+        Issuer: C = CA, ST = Ontario, L = Waterloo, O = University of Waterloo, OU = Department of Electrical and Computer Engineering, CN = Andrew Lappalainen, emailAddress = andrew.lappalainen@uwaterloo.ca
+        Validity
+            Not Before: Mar 22 03:05:58 2019 GMT
+            Not After : Apr 21 03:05:58 2019 GMT
+        Subject: C = CA, ST = Ontario, L = Waterloo, O = University of Waterloo, OU = Department of Electrical and Computer Engineering, CN = Andrew Lappalainen, emailAddress = andrew.lappalainen@uwaterloo.ca
+        Subject Public Key Info:
+            Public Key Algorithm: rsaEncryption
+                Public-Key: (1024 bit)
+                Modulus:
+                    00:c5:ab:a3:5b:44:2b:1f:3a:79:8e:12:da:13:ae:
+                    86:e1:8b:56:32:0f:2f:a4:8a:75:63:63:5c:7a:89:
+                    18:b6:1c:67:e0:a3:97:a2:ce:17:6c:d6:23:75:2e:
+                    e9:89:a0:fd:59:e7:b1:44:cb:b2:44:6f:b0:c6:6a:
+                    cf:7a:c4:b7:20:fd:fb:32:53:c5:c8:90:41:cb:74:
+                    f3:dc:af:9e:59:ab:82:a8:3f:48:f3:ce:48:7b:21:
+                    7d:37:44:eb:e4:72:82:5c:38:09:dc:ff:d9:2e:93:
+                    b7:a8:28:ed:45:45:8c:20:08:f1:40:d7:91:b0:91:
+                    03:0e:c7:55:a9:19:16:92:b9
+                Exponent: 65537 (0x10001)
+    Signature Algorithm: sha256WithRSAEncryption
+         2f:58:32:51:9f:29:02:5c:df:78:4d:36:01:2a:bb:ad:61:d4:
+         85:ea:d0:99:be:c7:eb:f8:a3:ac:15:86:a9:2f:b8:ad:9a:e2:
+         4a:91:62:45:59:f0:3c:26:94:36:7e:6e:ef:37:97:cd:4a:bd:
+         49:22:e3:38:d0:48:91:ed:f7:53:5f:9a:3b:5a:56:05:fc:bc:
+         5f:00:2f:67:21:d7:17:94:82:88:f7:f5:2f:9b:5a:23:8b:d8:
+         5f:7f:2d:a8:4e:ef:bb:79:ca:67:c1:4d:d5:3a:08:d5:0c:e3:
+         e5:ed:82:b4:92:01:f3:1a:10:e8:c5:86:32:4e:a6:63:9e:7a:
+         18:7b:a2:48:c5:16:fe:0e:6f:ca:fd:37:92:44:9d:e0:cc:c8:
+         1a:11:d1:35:36:30:68:39:12:f5:22:19:91:fe:f5:da:e8:9a:
+         ac:5a:b8:74:28:c5:9d:f6:44:a6:c2:c3:9d:2e:c9:66:71:4e:
+         25:22:b4:df:0d:3f:e7:3a:ef:b4:5d:32:e3:b8:7e:9b:9e:05:
+         be:49:2f:d9:fa:c1:4b:2d:65:0f:b2:27:e8:e7:0e:11:dc:49:
+         5c:e8:59:7b:86:e4:5f:97:ec:3b:e7:bb:cb:c4:f3:c1:fb:e6:
+         cf:ee:2a:75:00:41:a8:ae:2b:97:09:4d:67:e4:80:89:25:43:
+         a9:98:66:66
+~~~
+
 ## Reference
 
 * NIST Special Publication 800-52 Revision, Guidelines for the Selection, Configuration, and Use of Transport Layer Security (TLS) Implementations, Tim Polk, Kerry McKay, Santosh Chokhani
