@@ -130,7 +130,7 @@ Also, Ferguson and Saarinen independently described how an attacker can perform 
 
 **Countermeasure**
 
-Avoid implementations that is foolproof of the reuse on nonces and downgrade attack which may allow authentication via a cipher suite which meets the lower bound on its security.
+Avoid implementations that is prone to (not foolproof of) the reuse on nonces and downgrade attack which may allow authentication via a cipher suite which meets the lower bound on its security.
 
 
  
