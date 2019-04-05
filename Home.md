@@ -45,6 +45,16 @@ Cipher suite 1) enables ephemeral Diffie-Hellman key exchange mode between the c
 * symmetric key encryption of application data is conducted in AES CBC mode with 128-bit keys
 * message authentication is conducted utilizing keyed HMAC with SHA256 hash functions
 
+As stated above, we implement the TLS v1.2 handshake in Python. The following UML describes the implementation.
+
+In our implementation the server listens on port 50001 for incoming connections. The server, ready to receive connections, calls the accept( ) function to establish secure connections with clients. The client calls the connect( ) function which opens a new socket and initializes the connection with the server, first doing a TCP three-way handshake with the server followed by the TLS handshake.
+
+The definition of the accept( ) function on the server side references the server's certificate (generated via OpenSSL), which is sent to the client during the handshake procedure. It also provides the relevant Diffie-Hellman parameters to be shared with the client if DH ephemeral key exchange is specified. The server supports ciphers 1) and 2) from above, and will select whichever cipher the client specifies in its Client Hello message.
+
+The client program is initialized along with the parameter "DHE" or "RSA" indicating the desired key exchange mode. This is passed into the connect( ) function to be sent to the server via Client Hello during the TLS handshake. Once the handshake is successfully negotiated between the two entities the client sends a single message "test_message" to the server, which will be encrypted in transit. Immediately after sending "test_message" the client closes its connection with the server.
+
+Instead of implementing a Python-based logger to trace the message exchange between client and server we opted to use Wireshark to trace the packets. Wireshark provides a powerful view into the message flow between the entities. Each packet is captured in flight, providing a detailed look into the message type, its corresponding fields, and data. In this way we logged each message in the handshake providing insight into the fundamental structures of the TLS protocol in DHE and RSA key exchange modes. (For a detailed view of the captured trace, see our presentation.)
+
 ### 1.2	SECURITY ANALYSIS ON THE APPLICATION DATA PROTOCOL
 
 The mission of this protocol is to properly encapsulate the data coming from the Application Layer of the network stack, so it can seamlessly be handled by the underlying protocol (TCP) without forcing changes in any of those layers. The format of the messages in this protocol follows the same structure as the previous ones. Application data messages are carried by the record layer and are compressed, and encrypted based on the current connection state before being transmitted. It breaks the data string to fragments. For each fragment, a message authentication code is first generated using the MAC key. The MAC is concatenated with the data. Then the data and MAC will be encrypted by an encryption key with the selected algorithm. The messages are treated as transparent data to the record layer. 
