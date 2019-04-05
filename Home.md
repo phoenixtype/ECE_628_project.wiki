@@ -26,18 +26,24 @@ The steps involved in the TLS handshake:
 9)	For the duration of the TLS session, the server and client can now exchange messages that are symmetrically encrypted with the shared secret key.
 
 ### 1.1	TO SIMULATE THE KEY AGREEMENT FROM TLS/SSL HANDSHAKE IN PYTHON
-In this project we implement the TLS handshake via Python’s socket and ssl modules. The ssl module invokes an underlying OpenSSL library, providing TLS encryption and authentication to client and server nodes. OpenSSL is an open source toolkit developed specifically to enable the TLS and SSL protocols at nodes running inter-networking applications. OpenSSL supports all versions of SSL and TLS up to version TLS v1.3. In our implementation we employ TLS v1.2.
+In this project we implement the TLS handshake via Python’s socket and ssl modules. The ssl module invokes an underlying OpenSSL library, providing TLS encryption and authentication to client and server nodes. OpenSSL is an open source toolkit developed specifically to enable the TLS and SSL protocols at nodes running inter-networking applications. OpenSSL supports all versions of SSL and TLS up to TLS version 1.3. In our implementation we employ TLS v1.2.
 
 We make use of two functionalities from OpenSSL in this project:
 1) Generation of certificates and keys required for entity authentication.
 2) Support for underlying cipher suites used for key exchange, message authentication, and encryption/decryption in TLS.
 
-OpenSSL gives users the ability to simulate the functionality of a certificate authority (CA), allowing them to self-issue X.509 certificates and private keys for both a client and server node. In order to generate certificates or keys users must first install OpenSSL on their system. The resultant certificates follow the .pem format.
-OpenSSL supports the full range of cipher suites available in SSL/TLS.
+OpenSSL gives users the ability to simulate the functionality of a certificate authority (CA), allowing them to self-issue X.509 certificates and private keys for both a client and server node. In order to generate certificates or keys users must first install OpenSSL on their system. The resultant certificates follow the .pem format. The appendix shows the details of our server certificate. (We followed the example listed at https://dst.lbl.gov/~boverhof/openssl_certs.html to generate our certificates.)
+
+OpenSSL supports the full range of cipher suites available in the SSL/TLS protocols.
 
 In this project we use the following two cipher suites:
-* DHE-RSA-AES128-SHA256 - OpenSSL equivalent to TLS_DHE_RSA_WITH_AES_128_CBC_SHA256
-* AES128-SHA256 - OpenSSL equivalent to TLS_RSA_WITH_AES_128_CBC_SHA256
+1) TLS_DHE_RSA_WITH_AES_128_CBC_SHA256 (called DHE-RSA-AES128-SHA256 in OpenSSL)
+2) TLS_RSA_WITH_AES_128_CBC_SHA256 (called AES128-SHA256 in OpenSSL)
+
+Cipher suite 1) enables ephemeral Diffie-Hellman key exchange mode between the client and server, whereas suite 2) establishes the key using the RSA key exchange method. The remaining cryptographic features of these two suites are equivalent:
+* RSA digital signature for the entity authentication
+* symmetric key encryption of application data is conducted in AES CBC mode with 128-bit keys
+* message authentication is conducted utilizing keyed HMAC with SHA256 hash functions
 
 ### 1.2	SECURITY ANALYSIS ON THE APPLICATION DATA PROTOCOL
 
@@ -79,11 +85,15 @@ Such attacks can be mitigated by better protecting the private key, e.g., using 
 
 **_(a) If the pre-master key is DHE, explain how entity authentication is conducted._**
 
-The server authentication can be conducted explicitly or implicitly, depending on the selected cipher suite. When a key exchange algorithm is an ephemeral Diffie-Hellman key exchange, that is, DHE, the server authentication is conducted explicitly by including a digital signature in the message ServerKeyExchange. In order to prevent replay attack, the random numbers exchanged in hello messages are included in the message to be signed. If the server authentication is conducted explicitly through a digital signature, then the public key, algorithm, parameters, and its certificate are sent in Certificate.
+In DHE mode, the server response to the “Client Hello” message includes the server "Certificate" and “ServerKeyExchange” messages. ServerKeyExchange provides the relevant Diffie-Hellman parameters, g, p, and the server public key p_ks. Additionally, the “ServerKeyExchange” message contains a digital signature alongside the details of the signature algorithm (in our case, RSA). This enables the client to perform explicit authentication of the server by verify the information from ServerKeyExchange against the server's certificate.
 
 _**(b) If the pre-master key is RSA, explain how the entity authentication is done.**_
 
-For key exchange RSA, the message ServerKeyExchange is not sent. In this case, the server is authenticated implicitly through the established key. In the message Finished, the server proves that it owns the private key corresponding to the certified RSA public key by confirming that it can correctly establish the key. In this case, message Certificate carries the certificate of the RSA public key. 
+In contrast to DHE, during RSA key exchange mode the server omits the ServerKeyExchange message in its response to the client. This means that server authentication is performed implicitly, whereby the client assumes successful authentication after the client and server have established all of their keys.
+
+On the other hand, explicit client authentication is not mandatory in either key exchange mode: the server implicitly authenticates the client once the keys are established between both entities. If the server does wish to conduct explicit client authentication, it requests the client certificate via the "CertificateRequest" message (bundled with the Server Hello, Certificate, ServerKeyExchange messages). When this is the case the client includes "CertificateVerify" when it replies with its Certificate and ClientKeyExchange messages. The CertificateVerify message includes a digital signature computed over the earlier TLS handshake messages, which the server can explicitly validate against the details in the client certificate.
+
+Furthermore, the "Finished" messages implicitly provide additional entity authentication to both parties by transmitting a MAC tag covering the earlier handshake messages (in the case of the server's Finished message, the MAC tag also covers the client's Finished message). 
 
 **_(c) Comment the advantages and disadvantages in the above two different key sharing processes._**
 
