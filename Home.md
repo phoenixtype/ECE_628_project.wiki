@@ -81,6 +81,10 @@ There have been several practical attacks on TLS when used with RSA certificates
 When TLS is used with most non-Diffie-Hellman cipher suites, it is sufficient to obtain the server’s private key in order to decrypt any sessions (past and future) that were initiated with that server. This technique is used, for example, by the popular Wireshark network sniffer to inspect TLS-protected connections. It is known that stolen (or otherwise obtained) private keys have been used as part of large-scale monitoring [RFC7258] of certain servers.
 Such attacks can be mitigated by better protecting the private key, e.g., using OS protections or dedicated hardware. Even more effective is the use of cipher suites that offer "forward secrecy", the property where revealing a secret such as a private key does not expose past or future sessions to a passive attacker.
 
+### Further comments on security
+
+Even if the security of the system is not compromised and an attacker or curious individual only sees encrypted application data, it does not guarantee total privacy in the sense that sustained access to this information can still provide them with insight into the communications. For example, web browsing is typically bursty in nature, and would be reflected in the stream of (encrypted) packets. Video streaming on the other hand could be identifiable by a sustained stream of encrypted data on the downlink. In this sense, TLS is not sufficient for completely masking activities between two entities.
+
 ## Section B
 
 **_(a) If the pre-master key is DHE, explain how entity authentication is conducted._**
