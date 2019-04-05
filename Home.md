@@ -26,7 +26,7 @@ The steps involved in the TLS handshake:
 9)	For the duration of the TLS session, the server and client can now exchange messages that are symmetrically encrypted with the shared secret key.
 
 ### 1.1	TO SIMULATE THE KEY AGREEMENT FROM TLS/SSL HANDSHAKE IN PYTHON
-In this project we implement the TLS handshake via Python’s socket and ssl modules. The ssl module invokes an underlying OpenSSL library, providing TLS encryption and authentication to client and server nodes. OpenSSL is an open source toolkit developed specifically to enable the TLS and SSL protocols at nodes running inter-networking applications. OpenSSL supports all versions of SSL and TLS up to TLS version 1.3. In our implementation we employ TLS v1.2.
+In this project we implement the TLS handshake via Python’s socket and ssl modules. The ssl module invokes an underlying OpenSSL library, providing TLS encryption and authentication to client and server nodes. OpenSSL is an open source toolkit developed specifically to enable the TLS and SSL protocols at nodes running inter-networking applications (https://www.openssl.org). OpenSSL supports all versions of SSL and TLS up to TLS version 1.3. In our implementation we employ TLS v1.2.
 
 We make use of two functionalities from OpenSSL in this project:
 1) Generation of certificates and keys required for entity authentication.
@@ -54,6 +54,10 @@ The definition of the accept( ) function on the server side references the serve
 The client program is initialized along with the parameter "DHE" or "RSA" indicating the desired key exchange mode. This is passed into the connect( ) function to be sent to the server via Client Hello during the TLS handshake. Once the handshake is successfully negotiated between the two entities the client sends a single message "test_message" to the server, which will be encrypted in transit. Immediately after sending "test_message" the client closes its connection with the server.
 
 Instead of implementing a Python-based logger to trace the message exchange between client and server we opted to use Wireshark to trace the packets. Wireshark provides a powerful view into the message flow between the entities. Each packet is captured in flight, providing a detailed look into the message type, its corresponding fields, and data. In this way we logged each message in the handshake providing insight into the fundamental structures of the TLS protocol in DHE and RSA key exchange modes. (For a detailed view of the captured trace, see our presentation.)
+
+**A note on the security of our implementation**
+
+We used OpenSSL to generate our server’s private key and certificate as well as the Diffie-Hellman parameters. Our RSA private key is 1024 bits. While this is okay for a proof of concept, it is no longer considered secure by NIST as it provides less than 80 bits of security (https://doi.org/10.6028/NIST.SP.800-57pt1r4). NIST now recommends at least a 2048-bit private key for RSA digital signature, providing 112 bits of security; for key establishment NIST recommends at least 2048-bit keys if RSA is used and a 2048-bit prime if DH is used (https://doi.org/10.6028/NIST.SP.800-57pt3r1). (In our case we use a 4096-bit prime for the DH parameter, which provides enough security.)
 
 ### 1.2	SECURITY ANALYSIS ON THE APPLICATION DATA PROTOCOL
 
