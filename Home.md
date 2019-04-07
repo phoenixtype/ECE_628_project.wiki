@@ -117,20 +117,21 @@ Furthermore, the "Finished" messages implicitly provide additional entity authen
 
 **DHE (Advantages)**
 
-**I.**	Forward secrecy is a property defined relatively to ulterior theft of server secrets. "DHE_RSA" cipher suites provide forward secrecy because the actual key exchange secret (the DH private key) is transient, thus not saved by the server, if the server does not save that key on its disk, then it should be immune to ulterior theft. Conversely, "DH_RSA" implies that the DH private key is stored somewhere on the server's hard disk, and if that key is stolen, then past recorded session can be decrypted
+**I.**	DHE provides perfect forward secrecy to the protocol in that the client and server generate and exchange new public keying material for each new handshake they establish. In this way, even if the current handshake is compromised and an attacker learns the latest keying material from both parties it will reveal nothing about earlier sessions which were secured with different keys. Furthermore, because the DHE keys are fresh, there is no risk of long-term keying material being stolen if the server’s hardware is compromised (this is not the case in DH exchange mode, where the server keeps its keying material in memory).
 
+Lastly DHE key establishment explicitly authenticates the server providing additional assurance to the client.
 
 **DHE (Disadvantages)**
 
-**II.**	Since you can't specify minimum strength of DHE during the handshake, for best results security-wise you have to try handshake with DHE, check the size of the parameters offered by the server, compare them to the size of the RSA key in the certificate, and then decide whether you want to proceed or retry without DHE to try to get non-PFS RSA key exchange (which itself might be disabled on the server forcing you back to use DHE). This "probing" handshake introduces too much latency (even if you cache the cipher suite per domain+ip address pair) this increases cost.
+**II.**	The main disadvantage to DHE is the computational overhead required from generating new DH keying material each session and conducting explicit server authentication. In our test implementation the TLS handshake with DHE key establishment took approximately half of a second.
 
 **RSA (Advantages)**
 
-**I.**	It is computationally less expensive.
+**I.** RSA on the other hand is computationally simpler. Our RSA test took only 5ms to complete the handshake. Note that our RSA key size was only 1024 bits compared with the 4096-bit DH prime, so this quantitative comparison is not entirely fair; however, the underlying fact is true.
 
 **RSA (Disadvantages)**
 
-**II.**	The key establish algorithms RSA and DH use the long-term cryptographic keys to generate the pre-master secret. If the long-term keys are comprised, an attacker can derive the master secret and decrypt all previous communication. Therefore, RSA and DH cannot provide perfect forward secrecy.
+**II.**	RSA is disadvantaged by not providing perfect forward secrecy: RSA makes use of the long-term cryptographic keys to generate the pre-master secret. If an attacker learns these keys they can derive the master secret and use it compromise the confidentiality of earlier sessions. 
 
 _**(d) Explain how IVs are chosen in both CBC MAC and GCM in SSL/TLS application data protocol, attacks related to those settings, and their countermeasures.**_
 
