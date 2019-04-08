@@ -31,16 +31,16 @@ As mentioned above, TLS secures connections between a client and server. It is a
 2)	Conduct entity authentication
 3)	Derive symmetric keys for encryption and authentication
 
-The steps involved in the TLS handshake:
-1)	The TLS client sends a client hello message that lists cryptographic information such as the TLS version and, in the client's order of preference, the CipherSuites supported by the client. The message also contains a random byte string that is used in subsequent computations. The protocol allows for the client hello to include the data compression methods supported by the client.
-2)	The TLS server responds with a server hello message that contains the CipherSuite chosen by the server from the list provided by the client, the session ID, and another random byte string. The server also sends its digital certificate. If the server requires a digital certificate for client authentication, the server sends a client certificate request that includes a list of the types of certificates supported and the Distinguished Names of acceptable Certification Authorities (CAs).
-3)	The TLS client verifies the server's digital certificate. For more information, see How SSL and TLS provide identification, authentication, confidentiality, and integrity.
-4)	The TLS client sends the random byte string that enables both the client and the server to compute the secret key to be used for encrypting subsequent message data. The random byte string itself is encrypted with the server's public key.
-5)	If the TLS server sent a client certificate request, the client sends a random byte string encrypted with the client's private key, together with the client's digital certificate, or a no digital certificate alert. This alert is only a warning, but with some implementations the handshake fails if client authentication is mandatory.
-6)	The TLS server verifies the client's certificate. For more information, see How SSL and TLS provide identification, authentication, confidentiality, and integrity.
-7)	The TLS client sends the server a finished message, which is encrypted with the secret key, indicating that the client part of the handshake is complete.
-8)	The TLS server sends the client a finished message, which is encrypted with the secret key, indicating that the server part of the handshake is complete.
-9)	For the duration of the TLS session, the server and client can now exchange messages that are symmetrically encrypted with the shared secret key.
+The steps involved in the TLS handshake are thus enumerated:
+1.	Client sends “ClientHello” message to the server, which contains its supported cipher suites (in preferential order) as well as it’s preferred TLS protocol version. ClientHello also contains a random byte string which is used to prevent replay attacks and later on for the derivation of keys.
+2.	Server sends “ServerHello” in response to client. ServerHello contains the selected cipher suite from the client’s list, as well as the server’s random byte string. Bundled with ServerHello is the server “Certificate”, “ServerKeyExchange” (optionally, if using DHE/DH key establishment modes), and “ServerHelloDone” messages. Certificate contains the server’s RSA public key details certified by the CA. ServerKeyExchange contains the server’s Diffie-Hellman parameters, prime, primitive, and its DH public value. DH public value is fresh if key exchange mode is ephemeral Diffie-Hellman.
+3.	Client validates the server’s certificate. In DHE key exchange, server authentication is done explicitly at this stage by validating details from the signature in ServerKeyExchange against the server certificate.
+4.	Client sends “ClientKeyExchange”, which either:
+a.	sends its own generated public DH value to the server; this is combined with the server’s DH value to form the secret value needed for key derivation, or
+b.	picks the secret value for key derivation, encrypts the secret value with the server’s RSA public key and transports it to the server
+5.	Client sends server “Finished” message, which is encrypted with its derived encryption key and carries an authentication tag generated over previous handshake messages. This post-verification allows the server to implicitly authenticate the client.
+6.	Server sends client “Finished” message, encrypted with its own derived encryption key and carrying an authentication tag generated over previous messages (including client’s Finished message). This post-verification allows client to implicitly authenticate the server.
+At this point the handshake is complete. Both the client and server are confident in each entities’ authenticity, and have an agreed upon set of symmetric keys for encryption and authentication. 
 
 ### 1.2	SIMULATION
 In this project we implement the TLS handshake via Python’s socket and ssl modules. The ssl module invokes an underlying OpenSSL library, providing TLS encryption and authentication to client and server nodes. OpenSSL is an open source toolkit developed specifically to enable the TLS and SSL protocols at nodes running inter-networking applications (https://www.openssl.org). OpenSSL supports all versions of SSL and TLS up to TLS version 1.3. In our implementation we employ TLS v1.2.
