@@ -36,45 +36,47 @@ The steps involved in the TLS handshake are thus enumerated:
 2.	Server sends “ServerHello” in response to client. ServerHello contains the selected cipher suite from the client’s list, as well as the server’s random byte string. Bundled with ServerHello is the server “Certificate”, “ServerKeyExchange” (optionally, if using DHE/DH key establishment modes), and “ServerHelloDone” messages. Certificate contains the server’s RSA public key details certified by the CA. ServerKeyExchange contains the server’s Diffie-Hellman parameters, prime, primitive, and its DH public value. DH public value is fresh if key exchange mode is ephemeral Diffie-Hellman.
 3.	Client validates the server’s certificate. In DHE key exchange, server authentication is done explicitly at this stage by validating details from the signature in ServerKeyExchange against the server certificate.
 4.	Client sends “ClientKeyExchange”, which either:
-a.	sends its own generated public DH value to the server; this is combined with the server’s DH value to form the secret value needed for key derivation, or
-b.	picks the secret value for key derivation, encrypts the secret value with the server’s RSA public key and transports it to the server
+    1.	Sends its own generated public DH value to the server; this is combined with the server’s DH value to form the secret value needed for key derivation, or
+    2.	Picks the secret value for key derivation, encrypts the secret value with the server’s RSA public key and transports it to the server.
+ Now the client and server both share a secret value which they combine with the random byte strings from their Hello messages to derive their encryption and MAC keys.
 5.	Client sends server “Finished” message, which is encrypted with its derived encryption key and carries an authentication tag generated over previous handshake messages. This post-verification allows the server to implicitly authenticate the client.
 6.	Server sends client “Finished” message, encrypted with its own derived encryption key and carrying an authentication tag generated over previous messages (including client’s Finished message). This post-verification allows client to implicitly authenticate the server.
+
 At this point the handshake is complete. Both the client and server are confident in each entities’ authenticity, and have an agreed upon set of symmetric keys for encryption and authentication. 
 
 ### 1.2	SIMULATION
-In this project we implement the TLS handshake via Python’s socket and ssl modules. The ssl module invokes an underlying OpenSSL library, providing TLS encryption and authentication to client and server nodes. OpenSSL is an open source toolkit developed specifically to enable the TLS and SSL protocols at nodes running inter-networking applications (https://www.openssl.org). OpenSSL supports all versions of SSL and TLS up to TLS version 1.3. In our implementation we employ TLS v1.2.
+In this project we implement the TLS handshake via Python’s socket and ssl modules. The ssl module invokes an underlying OpenSSL library, providing TLS encryption and authentication to client and server nodes. OpenSSL is an open source toolkit developed specifically to enable the TLS and SSL protocols at nodes running inter-networking applications [1]. OpenSSL supports all versions of SSL and TLS up to TLS version 1.3. In our implementation we employ TLS v1.2.
 
 We make use of two functionalities from OpenSSL in this project:
 1) Generation of certificates and keys required for entity authentication.
-2) Support for underlying cipher suites used for key exchange, message authentication, and encryption/decryption in TLS.
+2) Support for underlying cipher suites used for key establishment, message authentication, and encryption/decryption in TLS.
 
-OpenSSL gives users the ability to simulate the functionality of a certificate authority (CA), allowing them to self-issue X.509 certificates and private keys for both a client and server node. In order to generate certificates or keys users must first install OpenSSL on their system. The resultant certificates follow the .pem format. The appendix shows the details of our server certificate. (We followed the example listed at https://dst.lbl.gov/~boverhof/openssl_certs.html to generate our certificates.)
+OpenSSL gives users the ability to simulate the functionality of a certificate authority (CA), allowing them to self-issue X.509 certificates and private keys for both a client and server node. In order to generate certificates or keys users must first install OpenSSL on their system. The resultant certificates follow the .pem format. The appendix shows the details of our server certificate. (We followed the example listed at [2] to generate our certificates.)
 
 OpenSSL supports the full range of cipher suites available in the SSL/TLS protocols.
 
 In this project we use the following two cipher suites:
-1) TLS_DHE_RSA_WITH_AES_128_CBC_SHA256 (called DHE-RSA-AES128-SHA256 in OpenSSL)
-2) TLS_RSA_WITH_AES_128_CBC_SHA256 (called AES128-SHA256 in OpenSSL)
+1. TLS_DHE_RSA_WITH_AES_128_CBC_SHA256 (called DHE-RSA-AES128-SHA256 in OpenSSL)
+2. TLS_RSA_WITH_AES_128_CBC_SHA256 (called AES128-SHA256 in OpenSSL)
 
-Cipher suite 1) enables ephemeral Diffie-Hellman key exchange mode between the client and server, whereas suite 2) establishes the key using the RSA key exchange method. The remaining cryptographic features of these two suites are equivalent:
+Cipher suite 1. enables ephemeral Diffie-Hellman key exchange mode between the client and server, whereas suite 2. establishes the key using the RSA key transport method. The remaining cryptographic features of these two suites are equivalent:
 * RSA digital signature for the entity authentication
 * symmetric key encryption of application data is conducted in AES CBC mode with 128-bit keys
 * message authentication is conducted utilizing keyed HMAC with SHA256 hash functions
 
-As stated above, we implement the TLS v1.2 handshake in Python. The following UML describes the implementation.
+As stated above, we implement the TLS 1.2 handshake in Python. The following UML describes the implementation.
 
 In our implementation the server listens on port 50001 for incoming connections. The server, ready to receive connections, calls the accept( ) function to establish secure connections with clients. The client calls the connect( ) function which opens a new socket and initializes the connection with the server, first doing a TCP three-way handshake with the server followed by the TLS handshake.
 
 The definition of the accept( ) function on the server side references the server's certificate (generated via OpenSSL), which is sent to the client during the handshake procedure. It also provides the relevant Diffie-Hellman parameters to be shared with the client if DH ephemeral key exchange is specified. The server supports ciphers 1) and 2) from above, and will select whichever cipher the client specifies in its Client Hello message.
 
-The client program is initialized along with the parameter "DHE" or "RSA" indicating the desired key exchange mode. This is passed into the connect( ) function to be sent to the server via Client Hello during the TLS handshake. Once the handshake is successfully negotiated between the two entities the client sends a single message "test_message" to the server, which will be encrypted in transit. Immediately after sending "test_message" the client closes its connection with the server.
+The client program is initialized along with the parameter "DHE" or "RSA" indicating the desired key establishment mode. This is passed into the connect( ) function to be sent to the server via Client Hello during the TLS handshake. Once the handshake is successfully negotiated between the two entities the client sends a single message "test_message" to the server, which will be encrypted in transit. Immediately after sending "test_message" the client closes its connection with the server.
 
-Instead of implementing a Python-based logger to trace the message exchange between client and server we opted to use Wireshark to trace the packets. Wireshark provides a powerful view into the message flow between the entities. Each packet is captured in flight, providing a detailed look into the message type, its corresponding fields, and data. In this way we logged each message in the handshake providing insight into the fundamental structures of the TLS protocol in DHE and RSA key exchange modes. Our presentation from class provides a detailed view of the captured Wireshark trace, however in the appendix of this paper we show a few key messages related to the entity authentication, key exchange, and application data. We also note that the difference in the time taken to complete the handshake in each key exchange method. RSA takes less than 5 ms, whereas Ephemeral Diffie-Hellman takes approximately 500 ms (i.e. 100 times slower than RSA). This was not tested rigorously but it does indicate the added computational overhead required to generate the DHE public values and perform explicit entity authentication.
+Instead of implementing a Python-based logger to trace the message exchange between client and server we opted to use Wireshark to trace the packets. Wireshark provides a powerful view into the message flow between the entities. Each packet is captured in flight, providing a detailed look into the message type, its corresponding fields, and data. In this way we logged each message in the handshake providing insight into the fundamental structures of the TLS protocol in DHE and RSA key establishment modes. Our presentation from class provides a detailed view of the captured Wireshark trace, however in the appendix of this paper we show a few key messages related to the entity authentication, key exchange/transport, and application data. We also note that the difference in the time taken to complete the handshake in each key establishment method. RSA takes less than 5 ms, whereas Ephemeral Diffie-Hellman takes approximately 500 ms (i.e. 100 times slower than RSA). This was not tested rigorously but it does indicate the added computational overhead required to generate the DHE public values and perform explicit entity authentication.
 
 **A note on the security of our implementation**
 
-We used OpenSSL to generate our server’s private key and certificate as well as the Diffie-Hellman parameters. Our RSA private key is 1024 bits. While this is okay for a proof of concept, it is no longer considered secure by NIST as it provides less than 80 bits of security (https://doi.org/10.6028/NIST.SP.800-57pt1r4). NIST now recommends at least a 2048-bit private key for RSA digital signature, providing 112 bits of security; for key establishment NIST recommends at least 2048-bit keys if RSA is used and a 2048-bit prime if DH is used (https://doi.org/10.6028/NIST.SP.800-57pt3r1). (In our case we use a 4096-bit prime for the DH parameter, which provides enough security.)
+We used OpenSSL to generate our server’s private key and certificate as well as the Diffie-Hellman parameters. Our RSA private key is 1024 bits. While this is okay for a proof of concept, it is no longer considered secure by NIST as it provides less than 80 bits of security [3]. NIST now recommends at least a 2048-bit private key for RSA digital signature, providing 112 bits of security; for key establishment NIST recommends at least 2048-bit keys if RSA is used and a 2048-bit prime if DH is used [4]. In our case we use a 4096-bit prime for the DH parameter, which provides enough security.
 
 ### 1.3	SECURITY ANALYSIS ON THE APPLICATION DATA PROTOCOL
 
@@ -124,9 +126,9 @@ In DHE mode, the server response to the “Client Hello” message includes the 
 
 _**(b) If the pre-master key is RSA, explain how the entity authentication is done.**_
 
-In contrast to DHE, during RSA key exchange mode the server omits the ServerKeyExchange message in its response to the client. This means that server authentication is performed implicitly, whereby the client assumes successful authentication after the client and server have established all of their keys.
+In contrast to DHE, during RSA key establishment the server omits the ServerKeyExchange message in its response to the client. This means that server authentication is performed implicitly, whereby the client assumes successful authentication after the client and server have established all of their keys.
 
-On the other hand, explicit client authentication is not mandatory in either key exchange mode: the server implicitly authenticates the client once the keys are established between both entities. If the server does wish to conduct explicit client authentication, it requests the client certificate via the "CertificateRequest" message (bundled with the Server Hello, Certificate, ServerKeyExchange messages). When this is the case the client includes "CertificateVerify" when it replies with its Certificate and ClientKeyExchange messages. The CertificateVerify message includes a digital signature computed over the earlier TLS handshake messages, which the server can explicitly validate against the details in the client certificate.
+On the other hand, explicit client authentication is not mandatory in either key establishment mode: the server implicitly authenticates the client once the keys are established between both entities. If the server does wish to conduct explicit client authentication, it requests the client certificate via the "CertificateRequest" message (bundled with the Server Hello, Certificate, ServerKeyExchange messages). When this is the case the client includes "CertificateVerify" when it replies with its Certificate and ClientKeyExchange messages. The CertificateVerify message includes a digital signature computed over the earlier TLS handshake messages, which the server can explicitly validate against the details in the client certificate.
 
 Furthermore, the "Finished" messages implicitly provide additional entity authentication to both parties by transmitting a MAC tag covering the earlier handshake messages (in the case of the server's Finished message, the MAC tag also covers the client's Finished message) [8]. 
 
@@ -226,24 +228,13 @@ Certificate:
 
 ## Reference
 
-* NIST Special Publication 800-52 Revision, Guidelines for the Selection, Configuration, and Use of Transport Layer Security (TLS) Implementations, Tim Polk, Kerry McKay, Santosh Chokhani
-* http://dx.doi.org/10.6028/NIST.SP.800-52r1
-
-* https://tools.ietf.org/html/rfc7457
-
-* https://en.wikipedia.org/wiki/Galois/Counter_Mode
-
-* https://security.stackexchange.com/questions/184305/why-would-i-ever-use-aes-256-cbc-if-aes-256-gcm-is-more-secure
-
-* https://www.ibm.com/support/knowledgecenter/SSFKSJ_7.1.0/com.ibm.mq.doc/sy10660_.htm
-
 [1] OpenSSL, “OpenSSL Cryptography and SSL/TLS Toolkit,” OpenSSL. [Online]. Available: https://www.openssl.org, [Accessed: March 19, 2019].
 
-[2] J. Boverhof, “Using OpenSSL,” Data Science and Technology – Lawrence Berkeley National Lab. [Online]. Available: https://dst.lbl.gov/~boverhof/openssl_certs.html, [Accessed: March 21, 2019].
+[2] J. Boverhof, "Using OpenSSL", Data Science and Technology – Lawrence Berkeley National Lab. [Online]. Available: https://dst.lbl.gov/~boverhof/openssl_certs.html, [Accessed: March 21, 2019].
 
-[3] E. Barker, " Recommendation for Key Management Part 1: General", 2016, [online] Available: https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-57pt1r4.pdf.
+[3] E. Barker, "Recommendation for Key Management Part 1: General", 2016, [online] Available: https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-57pt1r4.pdf.
 
-[4] E. Barker, and Q. Dang, " Recommendation for Key Management Part 3: Application-Specific Key Management Guidance", 2015, [online] Available: https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-57Pt3r1.pdf.
+[4] E. Barker, and Q. Dang, "Recommendation for Key Management Part 3: Application-Specific Key Management Guidance", 2015, [online] Available: https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-57Pt3r1.pdf.
 
 [5] S. Farrell and H. Tschofenig. Pervasive Monitoring Is an Attack. RFC 7258, available at https://tools.ietf.org/html/rfc7258, 2014.
 
