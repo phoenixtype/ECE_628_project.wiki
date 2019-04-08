@@ -6,13 +6,30 @@
 Transport Layer Security (TLS) provides mechanisms to protect sensitive data during electronic dissemination across the Internet. This Project report provides a simple description TLS handshake protocol and an illustration of TLS protocol Simulation while making effective use of the general principles and tools provided in the ECE 628 course. The python programming language and Wireshark software were the major tools used for the simulation.  
 ## Section A
 
-### 1.0	LITERATURE
+### 1.0	INTRODUCTION
 
-The TLS handshake enables the TLS client and server to establish the secret keys with which they communicate. This section provides a summary of the steps that enable the TLS client and server to communicate with each other:
-•	Agree on the version of the protocol to use.
-•	Select cryptographic algorithms.
-•	Authenticate each other by exchanging and validating digital certificates.
-•	Use asymmetric encryption techniques to generate a shared secret key, which avoids the key distribution problem. TLS then uses the shared key for the symmetric encryption of messages, which is faster than asymmetric encryption.
+Transport Layer Security (TLS) is a protocol that provides protected communications over the transport layer. In fact, TLS is defined between the application and transport layers, providing confidentiality and integrity to application data messages before they are encapsulated in the transport layer. TLS secures application data between the client and server hosts and is typically utilized in reliable, connection-oriented environments (i.e over top of TCP).
+
+TLS is composed of two sub-layers:
+
+1) Client protocols – four different protocols:
+    1) Handshake protocol – used to establish the secured connection
+    2) Change cipher spec protocol – for renegotiating cipher suites
+    3) Application data protocol – for passing the upper layer application data to the record layer
+    4) Alert protocol – carries any extra warnings/alerts if necessary
+2) Record protocol – encapsulates client protocol messages, applying encryption and authentication to application data; runs over top of transport layer
+
+The objective of this project is to simulate the handshake protocol and to perform security analysis into the application data.
+
+### 1.1 TLS HANDSHAKE PROTOCOL
+
+Before discussing our implementation, we will briefly highlight the details behind the TLS handshake protocol.
+
+As mentioned above, TLS secures connections between a client and server. It is assumed that the server has a certificate signed by a CA in order to guarantee its identity to the client. The client optionally has its own CA-signed certificate if requested by the server, however it is not mandatory. We also assume that both parties have their own RSA generated public-private key pairs which are certified by the CA. The main goals behind the handshake are as follows:
+
+1)	Negotiate cipher suites and protocol version
+2)	Conduct entity authentication
+3)	Derive symmetric keys for encryption and authentication
 
 The steps involved in the TLS handshake:
 1)	The TLS client sends a client hello message that lists cryptographic information such as the TLS version and, in the client's order of preference, the CipherSuites supported by the client. The message also contains a random byte string that is used in subsequent computations. The protocol allows for the client hello to include the data compression methods supported by the client.
@@ -25,7 +42,7 @@ The steps involved in the TLS handshake:
 8)	The TLS server sends the client a finished message, which is encrypted with the secret key, indicating that the server part of the handshake is complete.
 9)	For the duration of the TLS session, the server and client can now exchange messages that are symmetrically encrypted with the shared secret key.
 
-### 1.1	TO SIMULATE THE KEY AGREEMENT FROM TLS/SSL HANDSHAKE IN PYTHON
+### 1.2	SIMULATION
 In this project we implement the TLS handshake via Python’s socket and ssl modules. The ssl module invokes an underlying OpenSSL library, providing TLS encryption and authentication to client and server nodes. OpenSSL is an open source toolkit developed specifically to enable the TLS and SSL protocols at nodes running inter-networking applications (https://www.openssl.org). OpenSSL supports all versions of SSL and TLS up to TLS version 1.3. In our implementation we employ TLS v1.2.
 
 We make use of two functionalities from OpenSSL in this project:
@@ -59,7 +76,7 @@ Instead of implementing a Python-based logger to trace the message exchange betw
 
 We used OpenSSL to generate our server’s private key and certificate as well as the Diffie-Hellman parameters. Our RSA private key is 1024 bits. While this is okay for a proof of concept, it is no longer considered secure by NIST as it provides less than 80 bits of security (https://doi.org/10.6028/NIST.SP.800-57pt1r4). NIST now recommends at least a 2048-bit private key for RSA digital signature, providing 112 bits of security; for key establishment NIST recommends at least 2048-bit keys if RSA is used and a 2048-bit prime if DH is used (https://doi.org/10.6028/NIST.SP.800-57pt3r1). (In our case we use a 4096-bit prime for the DH parameter, which provides enough security.)
 
-### 1.2	SECURITY ANALYSIS ON THE APPLICATION DATA PROTOCOL
+### 1.3	SECURITY ANALYSIS ON THE APPLICATION DATA PROTOCOL
 
 The mission of this protocol is to properly encapsulate the data coming from the Application Layer of the network stack, so it can seamlessly be handled by the underlying protocol (TCP) without forcing changes in any of those layers. The format of the messages in this protocol follows the same structure as the previous ones. Application data messages are carried by the record layer and are compressed, and encrypted based on the current connection state before being transmitted. It breaks the data string to fragments. For each fragment, a message authentication code is first generated using the MAC key. The MAC is concatenated with the data. Then the data and MAC will be encrypted by an encryption key with the selected algorithm. The messages are treated as transparent data to the record layer. 
 	The sequence of process for encryption and authentication in TLS is different from the Encapsulating Security Payload in IPsec. Instead of encryption-then-authentication, it generates message authentication code over the plaintext data and then encrypts both the data and the MAC tag. This is called authentication-then-encryption. This order has been considered as not generally secure and slow; the verification of MAC only can be done after decryption.
