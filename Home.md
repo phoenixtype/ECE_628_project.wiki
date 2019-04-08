@@ -103,7 +103,7 @@ Even if the security of the system is not compromised and an attacker or curious
 
 **_(a) If the pre-master key is DHE, explain how entity authentication is conducted._**
 
-In DHE mode, the server response to the “Client Hello” message includes the server "Certificate" and “ServerKeyExchange” messages. ServerKeyExchange provides the relevant Diffie-Hellman parameters, g, p, and the server public key p_ks. Additionally, the “ServerKeyExchange” message contains a digital signature alongside the details of the signature algorithm (in our case, RSA). This enables the client to perform explicit authentication of the server by verify the information from ServerKeyExchange against the server's certificate.
+In DHE mode, the server response to the “Client Hello” message includes the server "Certificate" and “ServerKeyExchange” messages. ServerKeyExchange provides the relevant Diffie-Hellman parameters, g, p, and the server public key p_ks. Additionally, the “ServerKeyExchange” message contains a digital signature alongside the details of the signature algorithm (in our case, RSA). This enables the client to perform explicit authentication of the server by verify the information from ServerKeyExchange against the server's certificate [8].
 
 _**(b) If the pre-master key is RSA, explain how the entity authentication is done.**_
 
@@ -111,7 +111,7 @@ In contrast to DHE, during RSA key exchange mode the server omits the ServerKeyE
 
 On the other hand, explicit client authentication is not mandatory in either key exchange mode: the server implicitly authenticates the client once the keys are established between both entities. If the server does wish to conduct explicit client authentication, it requests the client certificate via the "CertificateRequest" message (bundled with the Server Hello, Certificate, ServerKeyExchange messages). When this is the case the client includes "CertificateVerify" when it replies with its Certificate and ClientKeyExchange messages. The CertificateVerify message includes a digital signature computed over the earlier TLS handshake messages, which the server can explicitly validate against the details in the client certificate.
 
-Furthermore, the "Finished" messages implicitly provide additional entity authentication to both parties by transmitting a MAC tag covering the earlier handshake messages (in the case of the server's Finished message, the MAC tag also covers the client's Finished message). 
+Furthermore, the "Finished" messages implicitly provide additional entity authentication to both parties by transmitting a MAC tag covering the earlier handshake messages (in the case of the server's Finished message, the MAC tag also covers the client's Finished message) [8]. 
 
 **_(c) Comment the advantages and disadvantages in the above two different key sharing processes._**
 
@@ -135,38 +135,27 @@ Lastly DHE key establishment explicitly authenticates the server providing addit
 
 _**(d) Explain how IVs are chosen in both CBC MAC and GCM in SSL/TLS application data protocol, attacks related to those settings, and their countermeasures.**_
 
-Due to limitations in the original MAC-then-Enc authentication/encryption mode in SSL/TLS, TLS 1.2 introduced the ability to conduct authenticated encryption with additional data modes [https://tools.ietf.org/html/rfc5246 p 24] such as CCM (Counter with CBC MAC) and GCM (Galois/Counter Mode). Authenticated encryption in these two modes means the application data protocol is utilizing Enc-then-MAC instead.
+Classic CBC MAC uses an all-zero IV [8]; combined with CBC encryption, a major weakness of the system is that predictable IVs could lead to chosen plaintext attacks.
 
-**IV Selection in CBC MAC**
+With CBC encryption the most recent block of ciphertext acts as the IV in the encryption of the next chunk of plaintext. If an attacker can predict the IV that will be used to encrypt their chosen plaintext and if they also know the IV that was used for the other plaintext message that they want to guess then the CPA security is compromised. Unfortunately, in this way a divide-and-conquer strategy can be applied to construct a chosen plaintext attack against the system whereby the attacker can gradually recover the entire plaintext one byte at a time [9]. This is the basis for the BEAST, CRIME, and BLEACH attacks described earlier in this report, of which one of the main precautions is to disable compression of the plaintext data.
 
-Unlike classic CBC MAC which uses an all-zero IV (chen gong p 173), in CCM entities initialize their IVs through the combination of a 32-bit salt (implicit nonce) decided during the handshake and a 64-bit explicit nonce generated uniquely at each sender (https://tools.ietf.org/html/rfc6655 p 3). The addition of the salt to the IV adds to the difficulty of attacking the search space of nonces. A critical security requirement of CCM is that subsequent nonces under the same key must always be unique. In other words a chosen IV cannot repeat in the nonce of a later message, otherwise the security of the system is put at risk (https://tools.ietf.org/html/rfc3610 p 8). 
+Due to limitations in the original MAC-then-Enc authentication/encryption mode in SSL/TLS, TLS 1.2 [10] introduced the ability to conduct authenticated encryption with additional data modes such as CCM (Counter with CBC MAC) and GCM (Galois/Counter Mode). Authenticated encryption in these two modes means the application data protocol is utilizing Enc-then-MAC instead.
 
-The weakness of predictable IVs in CBC-Enc resulting to chosen plaintext attacks on SSL/TLS
-Encryption in SSL/TLS uses CBC mode for which the last ciphertext block is served as IV for the encryption of following plaintext. In this way, even for the same plaintext, it will produce a different ciphertext. 
+Unlike classic CBC MAC which uses an all-zero IV, in CCM entities initialize their IVs through the combination of a 32-bit salt (implicit nonce) decided during the handshake and a 64-bit explicit nonce generated uniquely at each sender [11]. The addition of the salt to the IV adds to the difficulty of attacking the search space of nonces. A critical security requirement of CCM is that subsequent nonces under the same key must always be unique. In other words a chosen IV cannot repeat in the nonce of a later message, otherwise the security of the system is put at risk [12]. RFC6655 specifies no scheme for generating the explicit nonces, however suggests that entities may choose to use their session sequence number, which is also 64 bits, as long as it is not re-used.
 
-**Related attack in CBC**
+CCM uses counters similar to GCM and thus suffers from the same safety limitations as GCM if nonces are repeated (described below). Therefore, it is very important that any deployment of TLS with CCM avoids reuse of nonces. 
 
-A chosen-plaintext attack can occur if an adversary is able to predict the IV that will be used for encryption of a message under their control and the attacker knows the IV that was used for the relevant message they are trying to guess. However, the IVs arrangement in SSL/TLS allows that the adversary can control the input to the encryption oracle in SSL/TLS. This makes the chosen plaintext attack applicable to encrypted SSL/TLS application data by a divide-and-conquer strategy, i.e., it can recover a one byte of a plaintext at a time until all bytes in the plaintext are recovered.
+In GCM the encryption is supplemented with GMAC authentication. Like CCM, IVs in TLS GCM are computed from a 32-bit salt decided during handshake, plus another 64-bit nonce generated by each entity [13]. Similarly, the security of this scheme is conditional on the uniqueness of nonces: if they are reused under the same encryption keys for different messages it compromises the safety of the system. Once again, the RFC suggests that sequence numbers could be used provided that the uniqueness of nonces is guaranteed. 
 
-**Countermeasure**
+If a nonce is repeated then the encryption of the nonce which is used to generate the GMAC tag will be the same for two different messages. Then an attacker computing the XOR of these tags may be able to obtain information leading to the leak of the authentication key. Furthermore, since the counters used in the encryption will be repeated, an attacker could compute the XOR of the two cipher streams revealing the underlying plaintext [14].
 
-Disabling the compression algorithm for SSL/TLS.
+NIST’s document on GCM also mentions the existence of an attack that could lead to forgeries [15]:
 
-**IV Selection in GCM**
+“If n denotes the total number of blocks in the encoding…of the ciphertext and [and additional authenticated data], then there is a method of constructing a “targeted” ciphertext forgery that is expected to succeed with a probability of approximately n/2t [where t is the length of the tag in bits]. Moreover, each successful forgery in this attack 1) increases the probability that subsequent targeted forgeries will succeed, and 2) leaks information about the hash subkey, H. Eventually, H may be compromised entirely [and] the authentication assurance is completely lost.”
 
-In GCM the encryption is supplemented with GMAC authentication. Like CCM, IVs in TLS GCM are computed from a 32-bit salt decided during handshake, plus another 64-bit nonce generated by each entity (https://tools.ietf.org/html/rfc5288, p4). Similarly, the security of this scheme is conditional on the uniqueness of nonces: if they are reused under the same encryption keys for different messages it compromises the safety of the system. 
+Any system deploying TLS with GCM must avoid implementations that risk reuse of nonces. In response to targeted ciphertext forgeries, NIST suggests that any protocol implementing GCM should also devise some scheme to monitor unsuccessful verifications and flag if there are too many.
 
-**Related attack in GCM**
-
-If a nonce is repeated then the encryption of the nonce which is used to generate the GMAC tag will be the same for two different messages. Then an attacker computing the XOR of these tags may be able to obtain information leading to the leak of the authentication key. Furthermore, since the counters used in the encryption will be repeated, an attacker could compute the XOR of the two cipher streams revealing the underlying plaintext. (chen gong supplement p 75)
-
-Also, Ferguson and Saarinen independently described how an attacker can perform optimal attacks against GCM authentication, which meet the lower bound on its security. Ferguson showed that, if n denotes the total number of blocks in the encoding (the input to the GHASH function), then there is a method of constructing a targeted ciphertext forgery that is expected to succeed with a probability of approximately n⋅2−t. If the tag length t is shorter than 128, then each successful forgery in this attack increases the probability that subsequent targeted forgeries will succeed, and leaks information about the hash subkey, H. Eventually, H may be compromised entirely and the authentication assurance is completely lost.
-
-**Countermeasure**
-
-Avoid implementations that is prone to (not foolproof of) the reuse on nonces and downgrade attack which may allow authentication via a cipher suite which meets the lower bound on its security.
-
-
+Lastly any of these systems must always be secure against downgrade attacks which may allow authentication via a cipher suite which meets the lower bound on its security.
  
 ## Appendix
 https://github.com/phoenixtype/ECE_628_project
@@ -231,5 +220,36 @@ Certificate:
 
 * https://www.ibm.com/support/knowledgecenter/SSFKSJ_7.1.0/com.ibm.mq.doc/sy10660_.htm
 
+[1] OpenSSL, “OpenSSL Cryptography and SSL/TLS Toolkit,” OpenSSL. [Online]. Available: https://www.openssl.org, [Accessed: March 19, 2019].
+
+[2] J. Boverhof, “Using OpenSSL,” Data Science and Technology – Lawrence Berkeley National Lab. [Online]. Available: https://dst.lbl.gov/~boverhof/openssl_certs.html, [Accessed: March 21, 2019].
+
+[3] E. Barker, " Recommendation for Key Management Part 1: General", 2016, [online] Available: https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-57pt1r4.pdf.
+
+[4] E. Barker, and Q. Dang, " Recommendation for Key Management Part 3: Application-Specific Key Management Guidance", 2015, [online] Available: https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-57Pt3r1.pdf.
+
+[5] S. Farrell and H. Tschofenig. Pervasive Monitoring Is an Attack. RFC 7258, available at https://tools.ietf.org/html/rfc7258, 2014.
+
+[6] T. Polk, K. McKay, and S. Chokhani, "Guidelines for the Selection Configuration and Use of Transport Layer Security (TLS) Implementations", 2014, [online] Available: http://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-52r1.pdf.
+
+[7] Y. Sheffer, R. Holz, and P. Saint-Andre. Summarizing Known Attacks on Transport Layer Security (TLS) and Datagram TLS (DTLS). RFC 7457, available at https://tools.ietf.org/html/rfc7457, 2015.
+
+[8] L. Chen and G. Gong, Communication System Security. Boca Raton, FL, USA: CRC Press, 2012
+
+[9] G. Gong, ECE 628: Computer Network Security class notes, Topic 5: Network Security Protocols. 2019.
+
+[10] T. Dierks and E. Rescorla. The Transport Layer Security (TLS) Protocol Version 1.2. RFC 5246, available at https://tools.ietf.org/html/rfc5246, 2008.
+
+[11] D. McGrew and D. Bailey. AES-CCM Cipher Suites for Transport Layer Security (TLS). RFC 6655, available at https://tools.ietf.org/html/rfc6655, 2012.
+
+[12] D. Whiting, R. Housley, and N. Ferguson. Counter with CBC-MAC (CCM). RFC 3610, available at https://tools.ietf.org/html/rfc3610, 2003.
+
+[13] A. Choudhury, D. McGrew, and J. Salowey. AES Galois Counter Mode (GCM) cipher suites for TLS. RFC 5288, available at https://tools.ietf.org/html/rfc5288, 2008.
+
+[14] G. Gong, Communication System Security – Supplementary Materials. Draft. 2019
+
+[15] M. Dworkin, "Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC", 2007, [online] Available: https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-38d.pdf.
+
+[16] M. Dworkin, "Recommendation for Block Cipher Modes of Operation: The CCM Mode for Authentication and Confidentiality", 2007, [online] Available: https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-38c.pdf.
 
 
