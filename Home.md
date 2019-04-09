@@ -65,6 +65,7 @@ Cipher suite 1. enables ephemeral Diffie-Hellman key exchange mode between the c
 * message authentication is conducted utilizing keyed HMAC with SHA256 hash functions
 
 As stated above, we implement the TLS 1.2 handshake in Python. The following UML describes the implementation.
+![](https://github.com/phoenixtype/ECE_628_project/blob/master/images/UML.png "Figure 1: UML describing implementation of our TLS handshake")
 
 In our implementation the server listens on port 50001 for incoming connections. The server, ready to receive connections, calls the accept( ) function to establish secure connections with clients. The client calls the connect( ) function which opens a new socket and initializes the connection with the server, first doing a TCP three-way handshake with the server followed by the TLS handshake.
 
@@ -242,6 +243,26 @@ Certificate:
          cf:ee:2a:75:00:41:a8:ae:2b:97:09:4d:67:e4:80:89:25:43:
          a9:98:66:66
 ~~~
+
+Below we indicate some key messages captured from our Wireshark trace of our implementation. The full trace files which can be opened in Wireshark are included in the project files.
+
+ClientHello message, indicating the client's random byte string and choice of cipher suite.
+![](https://github.com/phoenixtype/ECE_628_project/blob/master/images/ClientHello.png)
+
+ServerCertificate, specifying its RSA digital signature details.
+![](https://github.com/phoenixtype/ECE_628_project/blob/master/images/ServerCertificate.png)
+
+ServerKeyExchange message, used in DHE/DH key exchange modes, specifying the DH parameters.
+![](https://github.com/phoenixtype/ECE_628_project/blob/master/images/ServerKeyExchange.png)
+
+ClientKeyExchange message, from DHE key exchange, specifying its own DH public value.
+![](https://github.com/phoenixtype/ECE_628_project/blob/master/images/ClientKeyExchange_DHE.png)
+
+ClientKeyExchange message, from RSA key transport, showing the encrypted secret value it transports to the sever.
+![](https://github.com/phoenixtype/ECE_628_project/blob/master/images/ClientKeyExchange_RSA.png)
+
+Encrypted application data. The original unencrypted message was "test_message".
+![](https://github.com/phoenixtype/ECE_628_project/blob/master/images/ApplicationData.png)
 
 ## Reference
 
